@@ -46,7 +46,7 @@
 ### 2. 源码运行
 1. **克隆仓库**：
    ```bash
-   git clone https://github.com/yourusername/ScreenKit.git
+   git clone https://gitee.com/Lin_hbu/screen-kit.git
    cd ScreenKit
    ```
 
