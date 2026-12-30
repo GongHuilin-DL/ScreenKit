@@ -3,6 +3,7 @@ import shutil
 import tempfile
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
 from app.core.audio.microphone import MicrophoneRecorder
@@ -54,6 +55,9 @@ class RecordController:
             ))
 
     def start(self, region, fps=30, record_system_audio=True, record_microphone=False, highlight_mouse=True):
+        # 防止在已有会话时重复启动，导致旧录制线程与临时目录失去引用
+        if self.state != "idle":
+            raise RuntimeError(f"当前状态不可开始录制: {self.state}")
         if not isinstance(region, Rect):
             raise TypeError("region 必须是 Rect")
         w = region.width if region.width % 2 == 0 else region.width - 1
@@ -148,7 +152,8 @@ class RecordController:
     def _finalize_worker(self):
         try:
             self._stop_all_components()
-            final = self._output_dir / f"record_{int(time.time())}.mp4"
+            # C4：毫秒时间戳，避免同一秒内两次录制撞名覆盖
+            final = self._output_dir / f"record_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')[:-3]}.mp4"
             self._mux(final)
             self._final_path = final
             self._event_bus.post(Event(
@@ -185,7 +190,8 @@ class RecordController:
                 logger.exception("停止 %s 失败", name)
                 errors.append(f"{name}: {exc}")
         if errors:
-            logger.warning("以下组件停止时出错: %s", "; ".join(errors))
+            # C6：停止超时/失败时不再继续 mux 一个可能不完整的文件，直接上报
+            raise RuntimeError("以下录制组件未能正常停止: " + "; ".join(errors))
 
     def _mux(self, final_path):
         use_system = (

@@ -53,13 +53,21 @@ def copy_file_to_clipboard(file_path: str | Path) -> bool:
         return False
 
     # 使用 PowerShell 的 Set-Clipboard 命令最稳定，且支持长中文路径
-    ps_script = f"Set-Clipboard -Path '{str(path)}'"
+    # PowerShell 单引号字符串里的单引号需写成两个，否则含 ' 的路径会拼出非法命令
+    safe_path = str(path).replace("'", "''")
+    ps_script = f"Set-Clipboard -Path '{safe_path}'"
     try:
-        subprocess.run(
+        result = subprocess.run(
             ["powershell", "-NoProfile", "-Command", ps_script],
             capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
             creationflags=0x08000000  # CREATE_NO_WINDOW
         )
+        if result.returncode != 0:
+            logger.error("复制文件到剪贴板失败: %s", (result.stderr or "").strip())
+            return False
         logger.info("文件已复制到剪贴板: %s", path.name)
         return True
     except Exception as e:

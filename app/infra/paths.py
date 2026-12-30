@@ -33,12 +33,16 @@ if is_frozen():
 else:
     APP_DIR = Path(__file__).resolve().parents[2]
 
+# 兼容既有代码与测试对项目根目录的引用
+PROJECT_ROOT = APP_DIR
+
 CONFIG_DIR = APP_DIR / "config"
 OUTPUT_DIR = APP_DIR / "output"
 TEMP_DIR = APP_DIR / "temp"
 LOG_DIR = APP_DIR / "logs"
 
-_REQUIRED_DIRS = (OUTPUT_DIR, TEMP_DIR, LOG_DIR)
+# config 目录存放 user.yaml 与 history.json，同样属于必须存在的可写运行目录
+_REQUIRED_DIRS = (OUTPUT_DIR, TEMP_DIR, LOG_DIR, CONFIG_DIR)
 
 
 def ensure_runtime_dirs() -> list[Path]:

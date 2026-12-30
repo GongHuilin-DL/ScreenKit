@@ -13,6 +13,16 @@ _FORMAT_CODECS = {
 }
 
 
+def _has_audio_stream(source: Path) -> bool | None:
+    """探测源文件是否含音轨；探测不可用时返回 None（保持原有行为）。"""
+    try:
+        import av
+        with av.open(str(source)) as container:
+            return len(container.streams.audio) > 0
+    except Exception:
+        return None
+
+
 class Transcoder:
     def __init__(self, runner: FFmpegRunner = None):
         self._runner = runner or FFmpegRunner()
@@ -39,9 +49,11 @@ class Transcoder:
             "-y",
             "-i", str(source),
             "-c:v", codecs["v"],
-            "-c:a", codecs["a"],
-            str(output_path),
         ]
+        # C7：未勾选音频时源视频没有音轨，指定 -c:a 会让 ffmpeg 直接报错
+        if _has_audio_stream(source) is not False:
+            args += ["-c:a", codecs["a"]]
+        args.append(str(output_path))
         logger.info("转码: %s → %s (%s)", source.name, output_path.name, fmt)
         self._runner.run(args)
         return output_path

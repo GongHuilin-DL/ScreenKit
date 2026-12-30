@@ -1,0 +1,10 @@
+# ScreenKit 可选增强依赖（不影响基础功能）
+#
+# 滚动截图的"固定层 / 内容层分层拼接"实现。启用方式：
+#   1. pip install -r requirements-optional.txt
+#   2. 在 config/default.yaml 的 scrollshot 下设置 prefer_scrollweave: true
+#   3. 未安装或拼接失败时自动回退到内置 OpenCV 拼接链
+#
+# 注意：该包为第三方组件，发布节奏与 ScreenKit 独立；若安装失败或接口不兼容，
+# 保持 prefer_scrollweave: false 即可，所有功能照常可用。
+scrollweave

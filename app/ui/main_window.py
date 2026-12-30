@@ -243,17 +243,17 @@ class MainWindow:
         if not new_dir_str:
             return True
 
-        new_dir = Path(new_dir_str)
-        if self.output_dir != new_dir:
-            try:
-                new_dir.mkdir(parents=True, exist_ok=True)
-            except Exception as e:
-                logger.exception("创建输出目录失败")
-                messagebox.showerror(
-                    "目录错误", f"无法创建或访问目录:\n{new_dir}\n\n{e}"
-                )
-                return False
+        # 统一按 APP_DIR 解析相对路径，避免默认 "output" 被当成进程 CWD 下的相对目录
+        try:
+            new_dir = resolve_dir(new_dir_str)
+        except Exception as e:
+            logger.exception("创建输出目录失败")
+            messagebox.showerror(
+                "目录错误", f"无法创建或访问目录:\n{new_dir_str}\n\n{e}"
+            )
+            return False
 
+        if self.output_dir != new_dir:
             self.output_dir = new_dir
             self.screenshot_controller.output_dir = self.output_dir
             self.record_controller._output_dir = self.output_dir
@@ -375,9 +375,11 @@ class MainWindow:
         state = self.record_controller.state
         if state == "recording":
             self.record_controller.pause()
+            self.status_bar.pause_timer()   # C2：状态栏计时与悬浮条同步冻结
             self.status_bar.set_status("录制已暂停")
         elif state == "paused":
             self.record_controller.resume()
+            self.status_bar.resume_timer()
             self.status_bar.set_status("录制进行中")
 
     def _start_record(self):
@@ -473,6 +475,7 @@ class MainWindow:
                 "快速": MatchStrategy.FAST,
                 "鲁棒": MatchStrategy.ROBUST,
                 "特征点": MatchStrategy.FEATURE,
+                "相位相关": MatchStrategy.PHASE,
             }
             strategy = strategy_map.get(
                 values.get("match_strategy", "平衡（推荐）"),
@@ -505,7 +508,11 @@ class MainWindow:
             self.status_bar.set_status(f"滚动截图已保存: {path.name}")
             add_record("image", str(path))  # <--- 新增：记录图片历史
             self.history_panel.refresh()    # <--- 新增：刷新面板
-            messagebox.showinfo("截图完成", f"滚动长图已保存:\n{path}")
+            tip = ""
+            if self.scrollshot_controller.last_truncated:
+                # A7：跑满最大帧数时明确提示可能被截断，而不是静默产出半截长图
+                tip = "\n\n⚠️ 已达到最大帧数，长图可能被截断；可调小滚动步长或增大最大帧数后重试"
+            messagebox.showinfo("截图完成", f"滚动长图已保存:\n{path}{tip}")
         except Exception as exc:
             logger.exception("滚动截图失败")
             messagebox.showerror("滚动截图失败", str(exc))
@@ -571,6 +578,9 @@ class MainWindow:
                     )
                 except Exception as exc:
                     logger.exception("转码失败")
+                    # C3：转码失败但 MP4 已保留，历史记录不应漏掉这条
+                    add_record("video", str(path))
+                    self.history_panel.refresh()
                     messagebox.showwarning(
                         "录制完成（转码失败）",
                         f"由于转码失败，仅保留了 MP4:\n{path}\n\n错误信息: {exc}",

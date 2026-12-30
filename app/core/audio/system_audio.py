@@ -57,7 +57,8 @@ class SystemAudioRecorder:
         if self._thread is not None:
             self._thread.join(timeout=timeout)
             if self._thread.is_alive():
-                logger.warning("系统声音线程未在 %.1fs 内退出", timeout)
+                # C6：线程未退出说明 WAV 可能尚未写完，明确上报而不是静默继续
+                raise RuntimeError(f"系统声音线程未在 {timeout:.1f}s 内退出，音频文件可能不完整")
         self._thread = None
         if self._error is not None:
             raise RuntimeError(f"系统声音录制失败: {self._error}") from self._error

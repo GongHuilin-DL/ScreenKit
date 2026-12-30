@@ -19,3 +19,8 @@ pywin32>=306
 
 # --- 配置文件解析 ---
 PyYAML>=6.0.1
+
+# --- 可选增强：滚动截图分层拼接 ---
+# 默认 OpenCV 拼接链无需此依赖；如需启用 scrollweave 分层拼接，
+# 请另行安装：pip install -r requirements-optional.txt
+# 并在 config/default.yaml 的 scrollshot 下设置 prefer_scrollweave: true

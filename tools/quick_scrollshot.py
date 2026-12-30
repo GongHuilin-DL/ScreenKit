@@ -16,6 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from app.controllers.scrollshot_controller import ScrollShotController
 from app.core.models import Rect
+from app.core.scrollshot.stitcher import MatchStrategy
 from app.infra.paths import resolve_dir
 
 
@@ -33,6 +34,9 @@ def main() -> int:
     parser.add_argument("--step", type=int, default=-5, help="滚动步长，负数向下")
     parser.add_argument("--wait", type=float, default=0.5, help="滚动后等待秒数")
     parser.add_argument("--duration", type=float, default=15.0, help="最长运行秒数")
+    parser.add_argument("--strategy", default="balanced",
+                        choices=[x.value for x in MatchStrategy], help="拼接策略")
+    parser.add_argument("--max-frames", type=int, default=None, help="最大捕获帧数")
     parser.add_argument("--output", default=None)
     args = parser.parse_args()
 
@@ -41,6 +45,8 @@ def main() -> int:
     out_dir = resolve_dir(args.output or config["paths"]["output_dir"])
 
     controller = ScrollShotController(out_dir)
+    if args.max_frames is not None:
+        controller.max_frames = args.max_frames
 
     def on_progress(count, message):
         print(f"[{count}] {message}")
@@ -49,7 +55,8 @@ def main() -> int:
     print("请在 %d 秒内把目标窗口（浏览器）切到前台，鼠标放到窗口内..." % 3)
     time.sleep(3)
 
-    controller.start(args.region, step=args.step, wait=args.wait, progress_callback=on_progress)
+    controller.start(args.region, step=args.step, wait=args.wait,
+                     strategy=MatchStrategy(args.strategy), progress_callback=on_progress)
 
     deadline = time.time() + args.duration
     try:
@@ -64,6 +71,8 @@ def main() -> int:
 
     path = controller.wait_and_save("png")
     print(f"长图已保存: {path}")
+    if controller.last_truncated:
+        print("警告: 已达到最大帧数，长图可能被截断")
     return 0
 
 

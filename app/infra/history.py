@@ -10,6 +10,25 @@ logger = get_logger("infra.history")
 
 HISTORY_FILE = CONFIG_DIR / "history.json"
 MAX_RECORDS = 50
+# C5：mtime 容差（秒）。文件系统的时间戳精度、时区换算可能带来秒级偏差；
+# 超过容差说明文件被同名替换或改写，按"防冒充"逻辑判为失效。
+MTIME_TOLERANCE = 2.0
+
+
+def is_record_valid(rec: dict) -> bool:
+    """统一的历史记录有效性判据：存在 + 大小一致 + 修改时间未明显变化。"""
+    path = Path(rec.get("path", ""))
+    if not path.is_file():
+        return False
+    try:
+        stat = path.stat()
+    except OSError:
+        return False
+    if "size" in rec and stat.st_size != rec["size"]:
+        return False
+    if "mtime" in rec and abs(stat.st_mtime - float(rec["mtime"])) > MTIME_TOLERANCE:
+        return False
+    return True
 
 
 def load_history() -> list[dict]:
@@ -72,15 +91,7 @@ def clear_missing_records() -> int:
     removed_count = 0
     
     for r in records:
-        path = Path(r.get("path", ""))
-        is_valid = False
-        if path.is_file():
-            if "size" in r and path.stat().st_size != r["size"]:
-                is_valid = False # 文件被同名文件冒充
-            else:
-                is_valid = True
-                
-        if is_valid:
+        if is_record_valid(r):
             valid_records.append(r)
         else:
             removed_count += 1

@@ -5,7 +5,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from pathlib import Path
 
-from app.infra.history import load_history, remove_record, clear_missing_records, delete_records
+from app.infra.history import (load_history, remove_record, clear_missing_records,
+                               delete_records, is_record_valid)
 from app.infra.logger import get_logger
 
 logger = get_logger("ui.history")
@@ -78,12 +79,7 @@ class HistoryPanel(ttk.LabelFrame):
         records = load_history()
         for idx, rec in enumerate(records):
             path = Path(rec.get("path", ""))
-            is_missing = False
-            
-            if not path.is_file():
-                is_missing = True
-            elif "size" in rec and path.stat().st_size != rec["size"]:
-                is_missing = True
+            is_missing = not is_record_valid(rec)
 
             status_text = "❌ 已丢失" if is_missing else "✅ 正常"
             rtype = "🖼️ 图片" if rec.get("type") == "image" else "🎬 视频"
@@ -127,13 +123,8 @@ class HistoryPanel(ttk.LabelFrame):
         item_id, rec = result
         
         path = Path(rec["path"])
-        is_missing = False
-        
-        if not path.is_file():
-            is_missing = True
-        elif "size" in rec and path.stat().st_size != rec["size"]:
-            is_missing = True
-            
+        is_missing = not is_record_valid(rec)
+
         if is_missing:
             self._mark_item_missing(item_id, rec)
             messagebox.showwarning("文件丢失", f"该文件已丢失或被修改:\n{path}")

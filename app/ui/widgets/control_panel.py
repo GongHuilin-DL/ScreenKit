@@ -77,9 +77,15 @@ class ControlPanel(ttk.Frame):
                 ["powershell", "-NoProfile", "-Command", ps_script],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 creationflags=0x08000000
             )
-            new_dir = result.stdout.strip()
+            # C8：原先不检查返回码，PowerShell 失败时会静默把空结果/错误文本当成目录
+            if result.returncode != 0:
+                messagebox.showerror("错误", f"打开目录选择框失败:\n{(result.stderr or '').strip()}")
+                return
+            new_dir = (result.stdout or "").strip()
             if new_dir:
                 self.output_dir_var.set(str(Path(new_dir)))
         except Exception as e:
@@ -97,7 +103,12 @@ class ControlPanel(ttk.Frame):
                 messagebox.showwarning("提示", f"目录不存在，且创建失败:\n{path}\n\n错误信息: {e}")
                 return
         try:
-            os.startfile(str(path.resolve()))
+            if hasattr(os, "startfile"):
+                os.startfile(str(path.resolve()))
+            else:
+                # C8：非 Windows 环境下的兜底，避免 AttributeError
+                import webbrowser
+                webbrowser.open(path.resolve().as_uri())
         except Exception as e:
             messagebox.showerror("错误", f"无法打开目录: {e}")
             
@@ -189,7 +200,7 @@ class ControlPanel(ttk.Frame):
         )
         ttk.Combobox(
             card, textvariable=self.match_strategy_var,
-            values=["平衡（推荐）", "快速", "鲁棒", "特征点"],
+            values=["平衡（推荐）", "快速", "鲁棒", "特征点", "相位相关"],
             state="readonly", width=14,
         ).grid(row=2, column=1, sticky="w", pady=(16, 0))
         ttk.Button(

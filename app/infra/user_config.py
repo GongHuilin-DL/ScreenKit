@@ -19,6 +19,10 @@ DEFAULT_USER_PREFS = {
     "scroll_wait": "0.5",
     "record_system_audio": True,
     "record_microphone": False,
+    # C1：原先这三项不在白名单里，倒计时/鼠标特效/匹配策略永远无法持久化
+    "countdown": "3",
+    "highlight_mouse": True,
+    "match_strategy": "平衡（推荐）",
 }
 
 def load_user_config() -> dict[str, Any]:

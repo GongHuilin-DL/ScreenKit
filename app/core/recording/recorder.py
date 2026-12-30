@@ -86,10 +86,13 @@ class Recorder:
         self._state.transition_to(RecorderState.STOPPING)
         self._stop_event.set()
 
-        if self._capture_thread is not None:
-            self._capture_thread.join(timeout=timeout)
-        if self._encode_thread is not None:
-            self._encode_thread.join(timeout=timeout)
+        timed_out = []
+        for thread in (self._capture_thread, self._encode_thread):
+            if thread is None:
+                continue
+            thread.join(timeout=timeout)
+            if thread.is_alive():
+                timed_out.append(thread.name)
 
         self._state.transition_to(RecorderState.FINALIZING)
         self._state.transition_to(RecorderState.IDLE)
@@ -97,6 +100,11 @@ class Recorder:
         error = self.last_error
         if error is not None:
             raise RuntimeError(f"录制过程中发生错误: {error}") from error
+        # C6：线程未退出时容器可能尚未 flush，必须显式失败而不是返回"成功"
+        if timed_out:
+            raise RuntimeError(
+                f"录制线程未在 {timeout}s 内退出: {', '.join(timed_out)}，输出文件可能不完整"
+            )
         logger.info("录制已停止: %s", self.output_path)
         return self.output_path
 
